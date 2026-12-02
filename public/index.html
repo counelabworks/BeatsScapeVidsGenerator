@@ -251,8 +251,8 @@ const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16}$/;
 let pollTimer = 0;
 
 function showPending(track){
-  title.textContent = (track && track.name) || 'Getting your mix ready…';
-  support.textContent = 'Please wait while we turn your mix into art. This page refreshes on its own.';
+  title.textContent = 'GETTING YOUR MIX READY…';
+  support.textContent = 'Please wait while we turn your mix into art. Keep your printout and scan its QR code to download your mix.';
   eyebrow.textContent = (track && track.genreName) || 'Beats Scape';
   wait.hidden = false;
   wait.textContent = 'Waiting for video…';
