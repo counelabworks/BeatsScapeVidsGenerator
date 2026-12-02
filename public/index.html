@@ -247,7 +247,8 @@ const dl = document.getElementById('dl');
 const wait = document.getElementById('dlWait');
 const player = document.getElementById('player');
 const playerWrap = document.getElementById('playerWrap');
-const ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16}$/;
+// Preprint receipt IDs: {num:03d}{6chars} e.g. 010s4eprp. Legacy name_number IDs still accepted.
+const ID_RE = /^(?:[0-9]{3}[a-z0-9]{6}|[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16})$/;
 let pollTimer = 0;
 
 function showPending(track){
