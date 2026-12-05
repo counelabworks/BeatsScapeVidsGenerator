@@ -172,30 +172,20 @@ video{
   font-size:11px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
   color:var(--accent);
 }
-.iqos-link{
-  display:inline-block;
-  font-family:var(--f-display);
-  font-size:clamp(40px, 10vw, 56px);
-  line-height:.95;
-  letter-spacing:.04em;
-  color:#fff;
-  text-decoration:none;
-  text-shadow:0 0 28px rgba(95,212,239,.45);
-  border-bottom:3px solid var(--accent);
-  padding-bottom:2px;
-  transition:color .2s ease, border-color .2s ease, text-shadow .2s ease;
-}
-.iqos-link:hover{
-  color:var(--accent);
-  border-color:#fff;
-  text-shadow:0 0 36px rgba(95,212,239,.7);
-}
 .iqos-note{
   margin:0;
-  max-width:28ch;
-  color:var(--mute);
-  font-size:15px;font-weight:500;line-height:1.4;
+  max-width:34ch;
+  color:#fff;
+  font-family:var(--f-display);
+  font-size:clamp(18px, 4.2vw, 24px);font-weight:700;line-height:1.35;
+  letter-spacing:.01em;
 }
+.iqos-note a{
+  color:var(--accent);
+  text-decoration:none;
+  border-bottom:2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.iqos-note a:hover{color:#fff;border-bottom-color:#fff}
 .legal{
   margin:0;
   font-size:11px;
@@ -203,7 +193,7 @@ video{
   color:rgba(214,236,248,.4);
 }
 @media (prefers-reduced-motion:reduce){
-  .btn,.iqos-link{transition:none}
+  .btn{transition:none}
 }
 </style>
 </head>
@@ -231,8 +221,7 @@ video{
   <footer class="foot">
     <div class="iqos">
       <p class="iqos-kicker">Presented with</p>
-      <a class="iqos-link" href="https://www.iqos.com/" target="_blank" rel="noopener noreferrer">IQOS.com</a>
-      <p class="iqos-note">Don’t let the experience end here. Unlock more only at IQOS.com</p>
+      <p class="iqos-note">Don’t let the experience end here. Unlock more only at <a href="https://www.iqos.com/" target="_blank" rel="noopener noreferrer">IQOS.com</a></p>
     </div>
     <p class="legal">Beats Without Limits · Stay Curious</p>
   </footer>
