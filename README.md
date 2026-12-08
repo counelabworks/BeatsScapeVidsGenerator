@@ -6,7 +6,7 @@ Local mixer records → uploads to Backblaze → guest QR opens this site → si
 
 ## Page
 
-- Background: `public/img/bgV3.png`
+- Background: `public/img/bgA.png` (portrait) · `public/img/bA (Landscape).png` (landscape)
 - Brand: “TURN BEATS INTO ART” in bold IQOS (`public/fonts/`)
 - IQOS invite → [iqos.com](https://www.iqos.com/)
 
