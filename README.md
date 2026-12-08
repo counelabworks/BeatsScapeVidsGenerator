@@ -1,4 +1,4 @@
-# Beats Scape — URL / vids generator
+# TURN BEATS INTO ART — URL / vids generator
 
 Guest download site for **`HOSTING.mode = 'vercel'`**.
 
@@ -7,7 +7,7 @@ Local mixer records → uploads to Backblaze → guest QR opens this site → si
 ## Page
 
 - Background: `public/img/bgV3.png`
-- Brand: BeatsScape wordmark in Breathing IQOS (`public/fonts/`)
+- Brand: “TURN BEATS INTO ART” in bold IQOS (`public/fonts/`)
 - IQOS invite → [iqos.com](https://www.iqos.com/)
 
 ## Deploy

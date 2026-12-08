@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#001C4D">
-<title>Your Mix · Beats Scape</title>
+<title>Your Mix · TURN BEATS INTO ART</title>
 <style>
 @font-face{
   font-family:"Breathing IQOS";
@@ -72,15 +72,17 @@ body::before{
 }
 .brand .wordmark{
   margin:0;
-  font-family:"Breathing IQOS", cursive;
+  max-width:18em;
+  font-family:"IQOS", "IQOS Sans", system-ui, sans-serif;
   font-weight:700;
-  font-size:clamp(40px, 10vw, 64px);
-  line-height:.92;
-  letter-spacing:-.02em;
+  font-size:clamp(20px, 5.4vw, 32px);
+  line-height:1.15;
+  letter-spacing:.06em;
+  text-align:center;
+  text-wrap:balance;
   color:#f4fcfd;
   text-shadow:0 4px 24px rgba(0,0,0,.55);
 }
-.brand .wordmark span{color:var(--accent)}
 .stage{
   flex:1;
   width:100%;
@@ -91,7 +93,8 @@ body::before{
 }
 .eyebrow{
   margin:0;
-  font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;
+  font-family:"IQOS", "IQOS Sans", system-ui, sans-serif;
+  font-size:12px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
   color:var(--accent);
 }
 h1{
@@ -200,11 +203,11 @@ video{
 <body>
 <div class="shell">
   <header class="brand">
-    <p class="wordmark" aria-label="BeatsScape">Beats<span>Scape</span></p>
+    <p class="wordmark" aria-label="TURN BEATS INTO ART">TURN BEATS INTO ART</p>
   </header>
 
   <main class="stage">
-    <p class="eyebrow" id="eyebrow">Beats Scape</p>
+    <p class="eyebrow" id="eyebrow">TURN BEATS INTO ART</p>
     <h1 id="title">Loading your mix…</h1>
     <p class="support" id="support">Keep your printout. This page opens your take from the QR.</p>
 
@@ -242,7 +245,7 @@ let pollTimer = 0;
 function showPending(track){
   title.textContent = 'GETTING YOUR MIX READY…';
   support.textContent = 'Please wait while we turn your mix into art. Keep your printout and scan its QR code to download your mix.';
-  eyebrow.textContent = (track && track.genreName) || 'Beats Scape';
+  eyebrow.textContent = (track && track.genreName) || 'TURN BEATS INTO ART';
   wait.hidden = false;
   wait.textContent = 'Waiting for video…';
   dl.hidden = true;
@@ -254,7 +257,7 @@ function showReady(track){
   const when = track.ts ? new Date(track.ts).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : '';
   support.textContent = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
   eyebrow.textContent = 'Your mix';
-  document.title = (track.name || 'Mix') + ' · Beats Scape';
+  document.title = (track.name || 'Mix') + ' · TURN BEATS INTO ART';
   player.src = track.url;
   playerWrap.hidden = false;
   dl.href = track.url;

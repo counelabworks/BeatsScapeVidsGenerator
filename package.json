@@ -2,7 +2,7 @@
   "name": "beats-scape-url-vids-generator",
   "version": "1.0.0",
   "private": true,
-  "description": "Guest download page for Beats Scape (Vercel + Backblaze B2)",
+  "description": "Guest download page for TURN BEATS INTO ART (Vercel + Backblaze B2)",
   "engines": {
     "node": ">=18"
   }
