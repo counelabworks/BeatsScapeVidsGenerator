@@ -53,7 +53,7 @@ body{
   padding:max(20px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
 }
 @media (orientation: landscape){
-  body{background-image:url("/img/bA%20(Landscape).png")}
+  body{background-image:url("/img/bgA%28Landscape%29.png?v=2")}
 }
 body::before{
   content:"";
@@ -245,7 +245,8 @@ const wait = document.getElementById('dlWait');
 const player = document.getElementById('player');
 const playerWrap = document.getElementById('playerWrap');
 // Preprint receipt IDs: {num:03d}{6chars} e.g. 010s4eprp. Legacy name_number IDs still accepted.
-const ID_RE = /^(?:[0-9]{3}[a-z0-9]{6}|[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16})$/;
+// Match server / lib/b2 preprint ids (6–12 random chars after the 3-digit stack #).
+const ID_RE = /^(?:[0-9]{3}[a-z0-9]{6,12}|[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16})$/;
 let pollTimer = 0;
 
 function showPending(track){
@@ -264,7 +265,11 @@ function showReady(track){
   support.textContent = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
   eyebrow.textContent = 'Your mix';
   document.title = (track.name || 'Mix') + ' · TURN BEATS INTO ART';
+  player.setAttribute('playsinline', '');
+  player.setAttribute('webkit-playsinline', '');
+  player.setAttribute('preload', 'metadata');
   player.src = track.url;
+  try { player.load(); } catch {}
   playerWrap.hidden = false;
   dl.href = track.url;
   dl.setAttribute('download', (track.id || 'mix') + '.mp4');
