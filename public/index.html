@@ -132,7 +132,8 @@ h1{
   overflow:hidden;
 }
 video{
-  display:block;width:100%;aspect-ratio:16/9;background:#000;vertical-align:middle;
+  display:block;width:100%;aspect-ratio:9/16;max-height:min(70vh,720px);
+  margin:0 auto;background:#000;object-fit:contain;vertical-align:middle;
 }
 .actions{
   display:flex;flex-wrap:wrap;gap:12px;justify-content:center;
@@ -265,11 +266,29 @@ function showReady(track){
   support.textContent = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
   eyebrow.textContent = 'Your mix';
   document.title = (track.name || 'Mix') + ' · TURN BEATS INTO ART';
+  // Don't preload=metadata: booth mp4s often have moov at the end (~40MB).
+  // Safari then hangs fetching the whole file and the player stays blank.
   player.setAttribute('playsinline', '');
   player.setAttribute('webkit-playsinline', '');
-  player.setAttribute('preload', 'metadata');
+  player.preload = 'none';
+  player.onerror = async () => {
+    let detail = 'Video link failed to load.';
+    try {
+      const probe = await fetch(track.url, { method: 'GET', headers: { Range: 'bytes=0-64' } });
+      if (probe.status === 403) {
+        const body = await probe.json().catch(() => ({}));
+        if (body.code === 'download_cap_exceeded') {
+          detail = 'Backblaze download cap is exceeded — raise Caps & Alerts on the B2 account, then try again.';
+        } else {
+          detail = 'Download blocked (403). Check Backblaze caps / bucket permissions.';
+        }
+      } else if (!probe.ok) {
+        detail = 'Video server returned ' + probe.status + '. Try again in a moment.';
+      }
+    } catch {}
+    showError(detail);
+  };
   player.src = track.url;
-  try { player.load(); } catch {}
   playerWrap.hidden = false;
   dl.href = track.url;
   dl.setAttribute('download', (track.id || 'mix') + '.mp4');
