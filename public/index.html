@@ -249,6 +249,67 @@ const playerWrap = document.getElementById('playerWrap');
 // Match server / lib/b2 preprint ids (6–12 random chars after the 3-digit stack #).
 const ID_RE = /^(?:[0-9]{3}[a-z0-9]{6,12}|[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16})$/;
 let pollTimer = 0;
+/** Keep each mix on-device so a return visit (e.g. 1 hour later) does not hit B2 again. */
+const MIX_CACHE = 'beats-mix-v1';
+const MIX_CACHE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+let activeBlobUrl = '';
+
+function mixCacheKey(trackId){
+  return new Request(`/__mix_cache__/${encodeURIComponent(trackId)}.mp4`);
+}
+
+async function readCachedMix(trackId){
+  if (!trackId || !('caches' in window)) return null;
+  try {
+    const cache = await caches.open(MIX_CACHE);
+    const hit = await cache.match(mixCacheKey(trackId));
+    if (!hit) return null;
+    const at = Number(hit.headers.get('x-cached-at') || 0);
+    if (at && Date.now() - at > MIX_CACHE_MS) {
+      await cache.delete(mixCacheKey(trackId));
+      return null;
+    }
+    return await hit.blob();
+  } catch {
+    return null;
+  }
+}
+
+async function writeCachedMix(trackId, blob){
+  if (!trackId || !blob || !('caches' in window)) return false;
+  try {
+    const cache = await caches.open(MIX_CACHE);
+    const res = new Response(blob, {
+      headers: {
+        'Content-Type': blob.type || 'video/mp4',
+        'x-cached-at': String(Date.now()),
+        'Cache-Control': 'max-age=' + Math.floor(MIX_CACHE_MS / 1000),
+      },
+    });
+    await cache.put(mixCacheKey(trackId), res);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One network download → store → play from blob. Revisit uses cache only (0 B2 bytes). */
+async function loadMixBlob(track){
+  const cached = await readCachedMix(track.id);
+  if (cached && cached.size > 1024) return { blob: cached, from: 'cache' };
+
+  const res = await fetch(track.url, { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
+  if (!res.ok) {
+    const err = new Error('Video download failed (' + res.status + ')');
+    err.status = res.status;
+    try { err.body = await res.json(); } catch {}
+    throw err;
+  }
+  const blob = await res.blob();
+  if (!blob || blob.size < 1024) throw new Error('Video file was empty.');
+  await writeCachedMix(track.id, blob);
+  return { blob, from: 'network' };
+}
 
 function showPending(track){
   title.textContent = 'GETTING YOUR MIX READY…';
@@ -260,42 +321,53 @@ function showPending(track){
   playerWrap.hidden = true;
 }
 
-function showReady(track){
+async function showReady(track){
   title.textContent = track.name || 'Your mix';
   const when = track.ts ? new Date(track.ts).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : '';
   support.textContent = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
   eyebrow.textContent = 'Your mix';
   document.title = (track.name || 'Mix') + ' · TURN BEATS INTO ART';
-  // Don't preload=metadata: booth mp4s often have moov at the end (~40MB).
-  // Safari then hangs fetching the whole file and the player stays blank.
   player.setAttribute('playsinline', '');
   player.setAttribute('webkit-playsinline', '');
   player.preload = 'none';
-  player.onerror = async () => {
-    let detail = 'Video link failed to load.';
-    try {
-      const probe = await fetch(track.url, { method: 'GET', headers: { Range: 'bytes=0-64' } });
-      if (probe.status === 403) {
-        const body = await probe.json().catch(() => ({}));
-        if (body.code === 'download_cap_exceeded') {
-          detail = 'Backblaze download cap is exceeded — raise Caps & Alerts on the B2 account, then try again.';
-        } else {
-          detail = 'Download blocked (403). Check Backblaze caps / bucket permissions.';
-        }
-      } else if (!probe.ok) {
-        detail = 'Video server returned ' + probe.status + '. Try again in a moment.';
-      }
-    } catch {}
-    showError(detail);
-  };
-  player.src = track.url;
-  playerWrap.hidden = false;
-  dl.href = track.url;
-  dl.setAttribute('download', (track.id || 'mix') + '.mp4');
-  dl.hidden = false;
-  dl.classList.remove('waiting');
-  dl.textContent = 'Download mix';
-  wait.hidden = true;
+  player.onerror = () => showError('Could not play this mix. Try Download, or open the link again.');
+
+  wait.hidden = false;
+  wait.textContent = 'Loading mix on this phone…';
+  dl.hidden = true;
+
+  try {
+    const { blob, from } = await loadMixBlob(track);
+    if (activeBlobUrl) { try { URL.revokeObjectURL(activeBlobUrl); } catch {} }
+    activeBlobUrl = URL.createObjectURL(blob);
+    player.src = activeBlobUrl;
+    playerWrap.hidden = false;
+    dl.href = activeBlobUrl;
+    dl.setAttribute('download', (track.id || 'mix') + '.mp4');
+    dl.hidden = false;
+    dl.classList.remove('waiting');
+    dl.textContent = from === 'cache' ? 'Download mix (saved on phone)' : 'Download mix';
+    wait.hidden = true;
+    if (from === 'cache') {
+      support.textContent = (support.textContent ? support.textContent + ' · ' : '') + 'Loaded from this phone’s cache';
+    }
+  } catch (e) {
+    // CORS / cache unavailable — fall back to direct B2 URL (counts against download cap).
+    const body = e && e.body;
+    if (e && e.status === 403 && body && body.code === 'download_cap_exceeded') {
+      showError('Backblaze download cap is exceeded — raise Caps & Alerts on the B2 account, then try again.');
+      return;
+    }
+    console.warn('[mix-cache] fallback to direct URL', e);
+    player.src = track.url;
+    playerWrap.hidden = false;
+    dl.href = track.url;
+    dl.setAttribute('download', (track.id || 'mix') + '.mp4');
+    dl.hidden = false;
+    dl.classList.remove('waiting');
+    dl.textContent = 'Download mix';
+    wait.hidden = true;
+  }
 }
 
 function showError(msg){
@@ -318,7 +390,7 @@ async function tick(){
     const track = await loadOnce();
     if (track.status === 'ready' && track.url) {
       if (pollTimer) { clearInterval(pollTimer); pollTimer = 0; }
-      showReady(track);
+      await showReady(track);
       return;
     }
     showPending(track);

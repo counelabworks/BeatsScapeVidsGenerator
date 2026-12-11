@@ -20,6 +20,19 @@ npx vercel
 Set the **same** `B2_*` / `B2_D2_*` / `B2_D3_*` env vars as the main app (see `.env.example`).
 Uploads fail over across up to 3 buckets; this guest site looks up the mp4 in the same order.
 
+### Phone cache (saves B2 download bandwidth)
+
+The page stores each mix in the browser **Cache API** for 7 days (keyed by receipt id).
+A guest who opens the same QR again on that phone plays from local storage — **no second B2 download**.
+
+Requires bucket CORS (already set for d1/d2 toward the Vercel origin):
+
+```bash
+node scripts/set-b2-cors.js
+```
+
+Also set `B2_PRIMARY_DEST=d2` on Vercel if the booth uploads to d2.
+
 Then put the production URL into root `config.js`:
 
 ```js
