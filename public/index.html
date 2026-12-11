@@ -249,10 +249,11 @@ const playerWrap = document.getElementById('playerWrap');
 // Match server / lib/b2 preprint ids (6–12 random chars after the 3-digit stack #).
 const ID_RE = /^(?:[0-9]{3}[a-z0-9]{6,12}|[a-z0-9]+(?:-[a-z0-9]+)*_[0-9]{1,16})$/;
 let pollTimer = 0;
-/** Keep each mix on-device so a return visit (e.g. 1 hour later) does not hit B2 again. */
+/** On-device mix cache: revisit skips B2. First play always streams (does not wait for full file). */
 const MIX_CACHE = 'beats-mix-v1';
 const MIX_CACHE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 let activeBlobUrl = '';
+const warming = new Set();
 
 function mixCacheKey(trackId){
   return new Request(`/__mix_cache__/${encodeURIComponent(trackId)}.mp4`);
@@ -269,7 +270,8 @@ async function readCachedMix(trackId){
       await cache.delete(mixCacheKey(trackId));
       return null;
     }
-    return await hit.blob();
+    const blob = await hit.blob();
+    return blob && blob.size > 1024 ? blob : null;
   } catch {
     return null;
   }
@@ -279,36 +281,80 @@ async function writeCachedMix(trackId, blob){
   if (!trackId || !blob || !('caches' in window)) return false;
   try {
     const cache = await caches.open(MIX_CACHE);
-    const res = new Response(blob, {
+    await cache.put(mixCacheKey(trackId), new Response(blob, {
       headers: {
         'Content-Type': blob.type || 'video/mp4',
         'x-cached-at': String(Date.now()),
         'Cache-Control': 'max-age=' + Math.floor(MIX_CACHE_MS / 1000),
       },
-    });
-    await cache.put(mixCacheKey(trackId), res);
+    }));
     return true;
   } catch {
     return false;
   }
 }
 
-/** One network download → store → play from blob. Revisit uses cache only (0 B2 bytes). */
-async function loadMixBlob(track){
-  const cached = await readCachedMix(track.id);
-  if (cached && cached.size > 1024) return { blob: cached, from: 'cache' };
+function allowBackgroundWarm(){
+  try {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (c && (c.saveData || c.effectiveType === 'slow-2g' || c.effectiveType === '2g')) return false;
+  } catch {}
+  return true;
+}
 
-  const res = await fetch(track.url, { mode: 'cors', credentials: 'omit', cache: 'force-cache' });
-  if (!res.ok) {
-    const err = new Error('Video download failed (' + res.status + ')');
-    err.status = res.status;
-    try { err.body = await res.json(); } catch {}
-    throw err;
+/** Quietly save the mix after playback has already started (next visit = cache hit). */
+function warmMixCache(track){
+  if (!track || !track.id || !track.url || warming.has(track.id) || !allowBackgroundWarm()) return;
+  if (!('caches' in window)) return;
+  warming.add(track.id);
+  const run = async () => {
+    try {
+      if (await readCachedMix(track.id)) return;
+      const res = await fetch(track.url, { mode: 'cors', credentials: 'omit' });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      if (blob && blob.size > 1024) await writeCachedMix(track.id, blob);
+    } catch (e) {
+      console.warn('[mix-cache] warm skipped', e && e.message ? e.message : e);
+    } finally {
+      warming.delete(track.id);
+    }
+  };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { run(); }, { timeout: 8000 });
+  else setTimeout(run, 2500);
+}
+
+function bindPlayer(src, track, fromCache){
+  if (activeBlobUrl) {
+    try { URL.revokeObjectURL(activeBlobUrl); } catch {}
+    activeBlobUrl = '';
   }
-  const blob = await res.blob();
-  if (!blob || blob.size < 1024) throw new Error('Video file was empty.');
-  await writeCachedMix(track.id, blob);
-  return { blob, from: 'network' };
+  if (fromCache) activeBlobUrl = src;
+  player.setAttribute('playsinline', '');
+  player.setAttribute('webkit-playsinline', '');
+  // Cached blobs are local (safe). Remote B2 files often have moov at the end — don't preload.
+  player.preload = fromCache ? 'metadata' : 'none';
+  player.onerror = async () => {
+    let detail = 'Could not play this mix. Try Download, or open the link again.';
+    try {
+      const probe = await fetch(track.url, { method: 'GET', headers: { Range: 'bytes=0-64' } });
+      if (probe.status === 403) {
+        const body = await probe.json().catch(() => ({}));
+        if (body.code === 'download_cap_exceeded') {
+          detail = 'Backblaze download cap is exceeded — raise Caps & Alerts on the B2 account, then try again.';
+        }
+      }
+    } catch {}
+    showError(detail);
+  };
+  player.src = src;
+  playerWrap.hidden = false;
+  dl.href = fromCache ? src : track.url;
+  dl.setAttribute('download', (track.id || 'mix') + '.mp4');
+  dl.hidden = false;
+  dl.classList.remove('waiting');
+  dl.textContent = fromCache ? 'Download mix (saved on phone)' : 'Download mix';
+  wait.hidden = true;
 }
 
 function showPending(track){
@@ -324,50 +370,23 @@ function showPending(track){
 async function showReady(track){
   title.textContent = track.name || 'Your mix';
   const when = track.ts ? new Date(track.ts).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : '';
-  support.textContent = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
+  let line = [track.genreName, when].filter(Boolean).join(' · ') || 'Ready to play and download.';
   eyebrow.textContent = 'Your mix';
   document.title = (track.name || 'Mix') + ' · TURN BEATS INTO ART';
-  player.setAttribute('playsinline', '');
-  player.setAttribute('webkit-playsinline', '');
-  player.preload = 'none';
-  player.onerror = () => showError('Could not play this mix. Try Download, or open the link again.');
 
-  wait.hidden = false;
-  wait.textContent = 'Loading mix on this phone…';
-  dl.hidden = true;
-
-  try {
-    const { blob, from } = await loadMixBlob(track);
-    if (activeBlobUrl) { try { URL.revokeObjectURL(activeBlobUrl); } catch {} }
-    activeBlobUrl = URL.createObjectURL(blob);
-    player.src = activeBlobUrl;
-    playerWrap.hidden = false;
-    dl.href = activeBlobUrl;
-    dl.setAttribute('download', (track.id || 'mix') + '.mp4');
-    dl.hidden = false;
-    dl.classList.remove('waiting');
-    dl.textContent = from === 'cache' ? 'Download mix (saved on phone)' : 'Download mix';
-    wait.hidden = true;
-    if (from === 'cache') {
-      support.textContent = (support.textContent ? support.textContent + ' · ' : '') + 'Loaded from this phone’s cache';
-    }
-  } catch (e) {
-    // CORS / cache unavailable — fall back to direct B2 URL (counts against download cap).
-    const body = e && e.body;
-    if (e && e.status === 403 && body && body.code === 'download_cap_exceeded') {
-      showError('Backblaze download cap is exceeded — raise Caps & Alerts on the B2 account, then try again.');
-      return;
-    }
-    console.warn('[mix-cache] fallback to direct URL', e);
-    player.src = track.url;
-    playerWrap.hidden = false;
-    dl.href = track.url;
-    dl.setAttribute('download', (track.id || 'mix') + '.mp4');
-    dl.hidden = false;
-    dl.classList.remove('waiting');
-    dl.textContent = 'Download mix';
-    wait.hidden = true;
+  // Fast path: only wait on a quick cache lookup (not a full 40MB download).
+  const cached = await readCachedMix(track.id);
+  if (cached) {
+    const blobUrl = URL.createObjectURL(cached);
+    bindPlayer(blobUrl, track, true);
+    support.textContent = line + ' · Loaded from this phone’s cache';
+    return;
   }
+
+  // Stream from B2 immediately — do not block on caching the whole file.
+  support.textContent = line;
+  bindPlayer(track.url, track, false);
+  warmMixCache(track);
 }
 
 function showError(msg){

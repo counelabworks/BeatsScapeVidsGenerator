@@ -23,6 +23,7 @@ Uploads fail over across up to 3 buckets; this guest site looks up the mp4 in th
 ### Phone cache (saves B2 download bandwidth)
 
 The page stores each mix in the browser **Cache API** for 7 days (keyed by receipt id).
+First open **streams** from B2 immediately (no waiting for a full-file save); a background copy is kept for later.
 A guest who opens the same QR again on that phone plays from local storage — **no second B2 download**.
 
 Requires bucket CORS (already set for d1/d2 toward the Vercel origin):
